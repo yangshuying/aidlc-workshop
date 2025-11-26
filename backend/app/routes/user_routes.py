@@ -39,12 +39,21 @@ async def get_employees(
     """获取员工列表（管理员）"""
     skip = (page - 1) * limit
     employee_service = EmployeeService(db)
+    
+    # 获取员工列表
     employees = employee_service.get_employees(
         department=department,
         role=role,
         status=status,
         skip=skip,
         limit=limit
+    )
+    
+    # 获取总数
+    total = employee_service.count_employees(
+        department=department,
+        role=role,
+        status=status
     )
     
     return create_success_response({
@@ -65,7 +74,7 @@ async def get_employees(
         "pagination": {
             "page": page,
             "limit": limit,
-            "total": len(employees)
+            "total": total
         }
     })
 

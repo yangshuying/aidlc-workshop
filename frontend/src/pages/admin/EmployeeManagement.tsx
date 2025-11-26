@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Table, Button, Modal, Form, Input, Select, message, Space, Tag, InputNumber } from 'antd';
 import { PlusOutlined, EditOutlined, TrophyOutlined } from '@ant-design/icons';
 import { userService } from '@/services/user';
+import { EmployeeForm } from '@/components/user/EmployeeForm';
 import type { User } from '@/types';
 
 const { Option } = Select;
@@ -11,23 +12,38 @@ const EmployeeManagement: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [creditModalVisible, setCreditModalVisible] = useState(false);
+  const [addModalVisible, setAddModalVisible] = useState(false);
+  const [addLoading, setAddLoading] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<User | null>(null);
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
   const [form] = Form.useForm();
   const [creditForm] = Form.useForm();
 
   useEffect(() => {
     fetchEmployees();
-  }, []);
+  }, [pagination.current, pagination.pageSize]);
 
   const fetchEmployees = async () => {
     try {
       setLoading(true);
-      const data = await userService.getEmployees();
-      setEmployees(data);
+      const response = await userService.getEmployees({
+        page: pagination.current,
+        limit: pagination.pageSize,
+        status: 'active'
+      });
+      setEmployees(response.employees);
+      setPagination(prev => ({
+        ...prev,
+        total: response.pagination.total
+      }));
     } catch (error) {
       console.error('Failed to fetch employees:', error);
-      // 可以显示错误提示给用户
+      message.error('获取员工列表失败');
     } finally {
       setLoading(false);
     }
@@ -67,6 +83,25 @@ const EmployeeManagement: React.FC = () => {
       console.error('Credit adjustment failed:', error);
       message.success(`积分调整成功（模拟）: ${values.type === 'earn' ? '+' : '-'}${values.amount} 积分`);
       setCreditModalVisible(false);
+    }
+  };
+
+  const handleAddSubmit = async (values: any) => {
+    try {
+      setAddLoading(true);
+      await userService.createEmployee(values);
+      message.success('员工创建成功');
+      setAddModalVisible(false);
+      // 重置到第一页并刷新列表
+      setPagination(prev => ({
+        ...prev,
+        current: 1
+      }));
+      await fetchEmployees();
+    } catch (error: any) {
+      message.error(error.message || '添加员工失败');
+    } finally {
+      setAddLoading(false);
     }
   };
 
@@ -140,6 +175,13 @@ const EmployeeManagement: React.FC = () => {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">员工管理</h1>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => setAddModalVisible(true)}
+        >
+          添加员工
+        </Button>
       </div>
 
       <Table
@@ -148,9 +190,17 @@ const EmployeeManagement: React.FC = () => {
         rowKey="id"
         loading={loading}
         pagination={{
-          pageSize: 10,
+          ...pagination,
           showSizeChanger: true,
-          showQuickJumper: true
+          showQuickJumper: true,
+          showTotal: (total) => `共 ${total} 名员工`,
+          onChange: (page, pageSize) => {
+            setPagination(prev => ({
+              ...prev,
+              current: page,
+              pageSize: pageSize || prev.pageSize
+            }));
+          }
         }}
       />
 
@@ -260,6 +310,14 @@ const EmployeeManagement: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
+
+      <EmployeeForm
+        visible={addModalVisible}
+        user={null}
+        onSubmit={handleAddSubmit}
+        onCancel={() => setAddModalVisible(false)}
+        loading={addLoading}
+      />
     </div>
   );
 };

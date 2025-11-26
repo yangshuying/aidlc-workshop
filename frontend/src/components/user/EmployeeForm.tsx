@@ -40,10 +40,16 @@ export function EmployeeForm({
   const handleSubmit = async (values: any) => {
     const submitData = {
       ...values,
-      name: values.full_name,
-      status: values.status ? 'active' : 'inactive',
+      full_name: values.full_name,
     }
-    delete submitData.full_name
+    
+    // 如果是编辑模式，处理 status 字段
+    if (isEditing && values.status !== undefined) {
+      submitData.status = values.status ? 'active' : 'inactive'
+    } else {
+      // 创建模式下删除 status 字段
+      delete submitData.status
+    }
 
     await onSubmit(submitData)
   }
