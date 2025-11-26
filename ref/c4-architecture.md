@@ -172,6 +172,7 @@ graph TB
             CreditService[积分服务<br/>CreditService]
             RedemptionService[兑换服务<br/>RedemptionService]
             AnalyticsService[分析服务<br/>AnalyticsService]
+            EmployeeService[员工服务<br/>EmployeeService]
         end
         
         subgraph "数据模型层 (Models)"
@@ -193,8 +194,12 @@ graph TB
     CartRoutes --> CartService
     RedemptionRoutes --> RedemptionService
     RedemptionRoutes --> CreditService
+    UserRoutes --> EmployeeService
     UserRoutes --> CreditService
     ReportRoutes --> AnalyticsService
+    
+    EmployeeService --> CognitoService
+    EmployeeService --> UserModel
     
     CognitoService --> UserModel
     ProductService --> ProductModel
@@ -221,6 +226,7 @@ graph TB
     style CreditService fill:#10b981,stroke:#059669,color:#ffffff
     style RedemptionService fill:#10b981,stroke:#059669,color:#ffffff
     style AnalyticsService fill:#10b981,stroke:#059669,color:#ffffff
+    style EmployeeService fill:#10b981,stroke:#059669,color:#ffffff
     
     style UserModel fill:#3b82f6,stroke:#2563eb,color:#ffffff
     style ProductModel fill:#3b82f6,stroke:#2563eb,color:#ffffff
@@ -235,7 +241,7 @@ graph TB
 - **ProductRoutes**: 处理产品管理请求（CRUD 操作、分类查询）
 - **CartRoutes**: 处理购物车操作（添加、更新、删除商品）
 - **RedemptionRoutes**: 处理兑换订单（创建订单、确认兑换）
-- **UserRoutes**: 处理用户管理（员工信息、积分查询）
+- **UserRoutes**: 处理用户管理（员工信息、积分查询、**员工创建**）
 - **ReportRoutes**: 处理报告和分析数据请求
 
 **中间件 (Middleware)**:
@@ -249,6 +255,7 @@ graph TB
 - **CreditService**: 积分管理（余额查询、交易记录）
 - **RedemptionService**: 兑换业务逻辑（订单创建、库存扣减）
 - **AnalyticsService**: 数据分析和统计（兑换趋势、热门产品）
+- **EmployeeService**: 员工管理（创建员工、更新信息、积分初始化）
 
 **数据模型层 (Models)**:
 - **UserModel**: User, CreditBalance, CreditTransaction
@@ -276,6 +283,7 @@ graph TB
             AuthComponents[认证组件<br/>LoginForm, RoleGuard]
             ProductComponents[产品组件<br/>ProductCard, ProductList]
             CartComponents[购物车组件<br/>CartItem, ShoppingCart]
+            UserComponents[用户组件<br/>EmployeeForm, EmployeeList]
             CommonComponents[通用组件<br/>ProtectedRoute, ErrorBoundary]
         end
         
@@ -284,6 +292,7 @@ graph TB
             ProductServiceFE[产品服务<br/>productService]
             CartServiceFE[购物车服务<br/>cartService]
             CreditServiceFE[积分服务<br/>creditService]
+            UserServiceFE[用户服务<br/>userService]
             ReportServiceFE[报告服务<br/>reportService]
             ApiClient[API 客户端<br/>apiClient]
         end
@@ -297,17 +306,20 @@ graph TB
     DashboardPage --> CommonComponents
     ProductsPage --> ProductComponents
     CartPage --> CartComponents
+    AdminPages --> UserComponents
     AdminPages --> CommonComponents
     
     AuthComponents --> AuthService
     ProductComponents --> ProductServiceFE
     CartComponents --> CartServiceFE
+    UserComponents --> UserServiceFE
     CommonComponents --> AuthContext
     
     AuthService --> ApiClient
     ProductServiceFE --> ApiClient
     CartServiceFE --> ApiClient
     CreditServiceFE --> ApiClient
+    UserServiceFE --> ApiClient
     ReportServiceFE --> ApiClient
     
     AuthContext --> AuthService
@@ -322,12 +334,14 @@ graph TB
     style AuthComponents fill:#8b5cf6,stroke:#7c3aed,color:#ffffff
     style ProductComponents fill:#8b5cf6,stroke:#7c3aed,color:#ffffff
     style CartComponents fill:#8b5cf6,stroke:#7c3aed,color:#ffffff
+    style UserComponents fill:#8b5cf6,stroke:#7c3aed,color:#ffffff
     style CommonComponents fill:#8b5cf6,stroke:#7c3aed,color:#ffffff
     
     style AuthService fill:#10b981,stroke:#059669,color:#ffffff
     style ProductServiceFE fill:#10b981,stroke:#059669,color:#ffffff
     style CartServiceFE fill:#10b981,stroke:#059669,color:#ffffff
     style CreditServiceFE fill:#10b981,stroke:#059669,color:#ffffff
+    style UserServiceFE fill:#10b981,stroke:#059669,color:#ffffff
     style ReportServiceFE fill:#10b981,stroke:#059669,color:#ffffff
     style ApiClient fill:#10b981,stroke:#059669,color:#ffffff
     
@@ -348,6 +362,7 @@ graph TB
 - **AuthComponents**: 登录表单、角色守卫等认证相关组件
 - **ProductComponents**: 产品卡片、产品列表、产品过滤器等
 - **CartComponents**: 购物车项、购物车摘要等
+- **UserComponents**: 员工表单（EmployeeForm）、员工列表（EmployeeList）等用户管理组件
 - **CommonComponents**: 路由保护、错误边界、加载状态等通用组件
 
 **服务层 (Services)**:
@@ -355,6 +370,7 @@ graph TB
 - **ProductService**: 产品数据获取和管理
 - **CartService**: 购物车操作
 - **CreditService**: 积分查询
+- **UserService**: 用户管理（创建员工、获取员工列表、更新员工信息、调整积分）
 - **ReportService**: 报告数据获取
 - **ApiClient**: 统一的 HTTP 客户端，处理所有 API 请求
 
@@ -733,6 +749,90 @@ classDiagram
     AuthContext --> AuthService : uses
 ```
 
+### 4.5 员工服务类图
+
+展示员工管理服务的详细类结构和方法。
+
+```mermaid
+classDiagram
+    class EmployeeService {
+        -Session db
+        -DatabaseService db_service
+        +__init__(db: Session)
+        +create_employee(employee_data: Dict) User
+        +get_employee_by_id(user_id: str) User
+        +get_employee_by_email(email: str) User
+        +get_employees(department: str, role: str, status: str, skip: int, limit: int) List~User~
+        +count_employees(department: str, role: str, status: str) int
+        +update_employee(user_id: str, update_data: Dict) User
+        +delete_employee(user_id: str) bool
+        +get_departments() List~str~
+        +get_employee_credit_balance(user_id: str) CreditBalance
+    }
+    
+    class User {
+        +string id
+        +string cognito_user_id
+        +string email
+        +string full_name
+        +string department
+        +string role
+        +string location
+        +string status
+        +datetime created_at
+        +datetime updated_at
+        +CreditBalance credit_balance
+    }
+    
+    class CreditBalance {
+        +string id
+        +string user_id
+        +int current_balance
+        +int total_earned
+        +int total_spent
+        +datetime updated_at
+    }
+    
+    class CognitoService {
+        +create_user(email: str, name: str, department: str, role: str) bool
+        +get_user(email: str) CognitoUser
+    }
+    
+    class ValidationService {
+        +validate_user_data(data: Dict) Dict
+    }
+    
+    EmployeeService --> User : creates/manages
+    EmployeeService --> CreditBalance : creates
+    EmployeeService --> CognitoService : uses
+    EmployeeService --> ValidationService : uses
+    User "1" --> "1" CreditBalance : has
+```
+
+**员工创建流程说明**：
+
+1. **数据验证**：
+   - 使用 ValidationService 验证邮箱格式和必填字段
+   - 检查邮箱是否已在数据库中存在
+
+2. **用户 ID 生成**：
+   - 生成 UUID 作为用户唯一标识
+   - 同时用作 cognito_user_id（开发环境）
+
+3. **数据库操作**：
+   - 创建 User 记录
+   - 创建 CreditBalance 记录（初始 100 分）
+
+4. **Cognito 集成**：
+   - 调用 CognitoService 创建用户
+   - 设置初始密码 "password123"
+   - 开发环境同步 Mock Cognito 的用户 ID
+
+5. **错误处理**：
+   - 邮箱重复：返回 409 Conflict
+   - 验证失败：返回 400 Bad Request
+   - Cognito 创建失败：回滚数据库操作
+
 ---
 
 
@@ -793,6 +893,72 @@ sequenceDiagram
     API-->>WebApp: 返回订单信息
     WebApp-->>User: 显示兑换成功
 ```
+
+### 员工创建流程
+
+```mermaid
+sequenceDiagram
+    participant Admin as 管理员
+    participant WebApp as React 前端<br/>EmployeeForm
+    participant API as FastAPI 后端<br/>UserRoutes
+    participant EmployeeService as EmployeeService
+    participant ValidationService as ValidationService
+    participant CognitoService as CognitoService
+    participant DB as 数据库
+    
+    Admin->>WebApp: 点击"添加员工"按钮
+    WebApp->>WebApp: 显示 EmployeeForm 表单
+    Admin->>WebApp: 填写员工信息<br/>(邮箱、姓名、部门、角色)
+    
+    WebApp->>WebApp: 前端验证<br/>(邮箱格式、必填字段)
+    
+    WebApp->>API: POST /api/users/<br/>{email, full_name, department, role}
+    
+    API->>API: JWT 中间件验证<br/>管理员权限
+    
+    API->>EmployeeService: create_employee(employee_data)
+    
+    EmployeeService->>ValidationService: validate_user_data(employee_data)
+    ValidationService-->>EmployeeService: 验证通过
+    
+    EmployeeService->>DB: 检查邮箱是否存在<br/>SELECT * FROM users WHERE email=?
+    
+    alt 邮箱已存在
+        DB-->>EmployeeService: 邮箱重复
+        EmployeeService-->>API: 抛出 409 Conflict
+        API-->>WebApp: {success: false, message: "邮箱已存在"}
+        WebApp-->>Admin: 显示错误提示
+    else 邮箱可用
+        EmployeeService->>EmployeeService: 生成 UUID 作为用户 ID
+        
+        EmployeeService->>DB: 创建用户记录<br/>INSERT INTO users
+        DB-->>EmployeeService: 返回 User 对象
+        
+        EmployeeService->>CognitoService: create_user(email, name, dept, role)
+        Note over CognitoService: 初始密码: "password123"
+        CognitoService-->>EmployeeService: 创建成功
+        
+        Note over EmployeeService: 开发环境：同步 Mock Cognito ID
+        
+        EmployeeService->>DB: 创建积分余额<br/>INSERT INTO credit_balance<br/>(初始 100 分)
+        DB-->>EmployeeService: 返回 CreditBalance
+        
+        EmployeeService-->>API: 返回完整 User 对象
+        API-->>WebApp: {success: true, data: {employee: {...}}}
+        
+        WebApp->>WebApp: 关闭表单
+        WebApp->>API: GET /api/users/<br/>刷新员工列表
+        WebApp-->>Admin: 显示"员工创建成功"
+    end
+```
+
+**关键步骤说明**：
+
+1. **权限验证**：只有管理员可以创建员工
+2. **邮箱唯一性**：系统检查邮箱是否已被使用
+3. **自动初始化**：新员工自动获得 100 积分
+4. **Cognito 集成**：在认证服务中创建用户账户
+5. **初始密码**：开发环境使用固定密码 "password123"
 
 ---
 
@@ -892,12 +1058,16 @@ graph TB
 - `POST /api/redemptions/{id}/cancel` - 取消兑换
 
 ### 用户管理 (Users)
-- `GET /api/users` - 获取用户列表（管理员）
-- `GET /api/users/{id}` - 获取用户详情
-- `POST /api/users` - 创建用户（管理员）
-- `PUT /api/users/{id}` - 更新用户信息
-- `GET /api/users/{id}/credits` - 获取用户积分
-- `POST /api/users/{id}/credits` - 调整用户积分（管理员）
+- `GET /api/users/` - 获取员工列表（管理员）
+- `GET /api/users/profile` - 获取当前用户资料
+- `PUT /api/users/profile` - 更新当前用户资料
+- `POST /api/users/` - 创建员工（管理员）⭐ 新增
+- `PUT /api/users/{user_id}` - 更新员工信息
+- `DELETE /api/users/{user_id}` - 删除员工（管理员）
+- `GET /api/users/departments/list` - 获取部门列表
+- `GET /api/redemptions/credits/balance` - 获取积分余额
+- `GET /api/redemptions/credits/transactions` - 获取积分交易记录
+- `POST /api/redemptions/credits/adjust` - 调整用户积分（管理员）
 
 ### 报告分析 (Reports)
 - `GET /api/reports/dashboard` - 获取仪表板数据
@@ -1035,6 +1205,7 @@ graph TB
 | 版本 | 日期 | 作者 | 变更说明 |
 |-----|------|------|---------|
 | 1.0 | 2024-01-01 | 系统架构师 | 初始版本，包含完整的 C4 模型 |
+| 1.1 | 2024-12-26 | Kiro AI Agent | 添加员工创建功能：<br/>- 新增 EmployeeService 服务<br/>- 更新后端和前端组件图<br/>- 添加员工创建流程序列图<br/>- 新增 EmployeeService 类图<br/>- 更新 API 端点列表 |
 
 ### 维护指南
 

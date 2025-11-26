@@ -4,9 +4,14 @@
 
 本文档描述 AWSomeShop 员工积分兑换系统的 API 接口规范，包括所有 REST API 端点、请求参数、响应格式和数据模型定义。
 
-**文档版本**: 1.0  
+**文档版本**: 1.1  
+**最后更新**: 2024-12-26  
 **API 基础路径**: `http://127.0.0.1:8000/api`  
 **API 文档**: `http://127.0.0.1:8000/docs`
+
+**版本历史**:
+- v1.1 (2024-12-26): 添加员工创建 API 端点，更新用户管理章节，添加员工创建流程序列图
+- v1.0 (2024-01-01): 初始版本
 
 ---
 
@@ -853,14 +858,36 @@ const cart = await cartService.getCart()
 
 **权限**: 需要管理员权限
 
+**说明**: 创建新员工账户，系统会自动：
+- 在 Cognito 中创建用户（初始密码: "password123"）
+- 创建数据库用户记录
+- 分配初始积分 100 分
+- 新员工可立即使用初始密码登录
+
+**安全提示**: 
+- ⚠️ 开发环境使用固定初始密码 "password123"
+- ⚠️ 生产环境建议使用随机密码并通过邮件发送
+- ⚠️ 建议要求用户首次登录时修改密码
+
 **请求体**:
 ```typescript
 {
-  email: string
-  full_name: string
-  department: string
-  role?: 'admin' | 'employee'    // 默认: 'employee'
-  location?: string
+  email: string                  // 员工邮箱（必填，唯一）
+  full_name: string              // 员工全名（必填）
+  department: string             // 部门（必填）
+  role?: 'admin' | 'employee'    // 角色（可选，默认: 'employee'）
+  location?: string              // 工作地点（可选）
+}
+```
+
+**请求示例**:
+```typescript
+{
+  "email": "john.doe@company.com",
+  "full_name": "John Doe",
+  "department": "Engineering",
+  "role": "employee",
+  "location": "Beijing"
 }
 ```
 
@@ -868,18 +895,58 @@ const cart = await cartService.getCart()
 ```typescript
 {
   success: boolean
-  message: string
+  message: string                // "员工创建成功"
   data: {
     employee: {
-      id: string
+      id: string                 // 用户 ID (UUID)
       email: string
       full_name: string
       department: string
       role: string
       location: string
-      status: string
+      status: string             // "active"
     }
   }
+}
+```
+
+**错误响应**:
+- `400 Bad Request`: 请求参数验证失败
+  ```typescript
+  {
+    success: false,
+    message: "验证失败",
+    data: {
+      errors: {
+        email: "邮箱格式不正确",
+        full_name: "姓名不能为空"
+      }
+    }
+  }
+  ```
+- `409 Conflict`: 邮箱已存在
+  ```typescript
+  {
+    success: false,
+    message: "邮箱已存在"
+  }
+  ```
+
+**前端调用示例**:
+```typescript
+import { userService } from '@/services/user'
+
+try {
+  const employee = await userService.createEmployee({
+    email: 'john.doe@company.com',
+    full_name: 'John Doe',
+    department: 'Engineering',
+    role: 'employee',
+    location: 'Beijing'
+  })
+  console.log('员工创建成功:', employee)
+} catch (error) {
+  console.error('创建失败:', error.message)
 }
 ```
 
@@ -1109,8 +1176,8 @@ interface User {
   id: string                    // 用户 ID (UUID)
   cognito_user_id: string       // Cognito 用户 ID (唯一)
   email: string                 // 邮箱 (唯一)
-  full_name: string             // 全名
-  name: string                  // 名称（full_name 的别名）
+  full_name: string             // 全名（标准字段）
+  name: string                  // 名称（full_name 的别名，用于向后兼容）
   department: string            // 部门
   role: 'admin' | 'employee'    // 角色
   location?: string             // 位置
@@ -1120,6 +1187,12 @@ interface User {
   deleted_at?: string           // 删除时间 (软删除)
 }
 ```
+
+**字段说明**:
+- `full_name`: 标准字段，推荐在新代码中使用
+- `name`: `full_name` 的别名，为了向后兼容而保留，后端会同时返回两个字段
+- 新员工创建时会自动获得 100 积分初始余额
+- 初始密码为 "password123"（开发环境）
 
 **关系**:
 - 一对一: CreditBalance
@@ -1307,7 +1380,100 @@ class ApiClient {
 - `cartService`: 购物车服务 (`frontend/src/services/cart.ts`)
 - `creditService`: 积分服务 (`frontend/src/services/credit.ts`)
 - `userService`: 用户服务 (`frontend/src/services/user.ts`)
+  - `createEmployee()`: 创建新员工
+  - `getEmployees()`: 获取员工列表
+  - `updateEmployee()`: 更新员工信息
+  - `adjustCredits()`: 调整员工积分（部分实现）
 - `reportService`: 报告服务 (`frontend/src/services/report.ts`)
+
+---
+
+## 业务流程
+
+### 员工创建流程
+
+管理员通过系统创建新员工的完整流程：
+
+```mermaid
+sequenceDiagram
+    participant Admin as 管理员
+    participant WebApp as React 前端
+    participant API as FastAPI 后端
+    participant EmployeeService as EmployeeService
+    participant Cognito as AWS Cognito
+    participant DB as 数据库
+    
+    Admin->>WebApp: 填写员工信息表单
+    WebApp->>WebApp: 前端验证（邮箱格式、必填字段）
+    WebApp->>API: POST /api/users/
+    
+    API->>API: JWT 中间件验证管理员权限
+    API->>EmployeeService: create_employee(employee_data)
+    
+    EmployeeService->>EmployeeService: 验证数据（ValidationService）
+    EmployeeService->>DB: 检查邮箱是否已存在
+    
+    alt 邮箱已存在
+        DB-->>EmployeeService: 邮箱重复
+        EmployeeService-->>API: 抛出 409 Conflict 错误
+        API-->>WebApp: 返回错误响应
+        WebApp-->>Admin: 显示"邮箱已存在"
+    else 邮箱可用
+        EmployeeService->>EmployeeService: 生成 UUID 作为用户 ID
+        EmployeeService->>DB: 创建用户记录
+        DB-->>EmployeeService: 返回用户对象
+        
+        EmployeeService->>Cognito: 创建 Cognito 用户<br/>(初始密码: password123)
+        Cognito-->>EmployeeService: 返回创建成功
+        
+        EmployeeService->>EmployeeService: 同步 Mock Cognito ID<br/>(仅开发环境)
+        
+        EmployeeService->>DB: 创建积分余额记录<br/>(初始 100 分)
+        DB-->>EmployeeService: 返回积分余额
+        
+        EmployeeService-->>API: 返回完整用户对象
+        API-->>WebApp: 返回成功响应
+        WebApp->>WebApp: 刷新员工列表
+        WebApp-->>Admin: 显示"员工创建成功"
+    end
+```
+
+**流程说明**：
+
+1. **前端验证**：
+   - 邮箱格式验证
+   - 必填字段检查（姓名、邮箱、部门、角色）
+   - 使用 Ant Design Form 组件进行验证
+
+2. **权限验证**：
+   - JWT 中间件验证用户身份
+   - 检查用户是否具有管理员权限
+   - 非管理员用户会收到 403 Forbidden 错误
+
+3. **数据验证**：
+   - ValidationService 验证邮箱格式
+   - 检查邮箱是否已在数据库中存在
+   - 验证部门和角色的有效性
+
+4. **用户创建**：
+   - 生成 UUID 作为用户唯一标识
+   - 在数据库中创建用户记录
+   - 设置初始状态为 "active"
+
+5. **Cognito 集成**：
+   - 在 AWS Cognito 中创建用户
+   - 设置初始密码为 "password123"（开发环境）
+   - 开发环境使用 Mock Cognito 模拟
+
+6. **积分初始化**：
+   - 自动创建积分余额记录
+   - 初始余额设置为 100 分
+   - 记录在 CreditBalance 表中
+
+7. **响应处理**：
+   - 返回创建的员工信息
+   - 前端刷新员工列表
+   - 显示成功提示消息
 
 ---
 
