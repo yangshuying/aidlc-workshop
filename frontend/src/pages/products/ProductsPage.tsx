@@ -12,15 +12,17 @@ const { Option } = Select;
 const ProductsPage: React.FC = () => {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [category, setCategory] = useState<string>('all');
 
   useEffect(() => {
-    if (isAuthenticated && !authLoading && products.length === 0) {
+    if (isAuthenticated && !authLoading) {
       fetchProducts();
+      fetchCategories();
     }
-  }, [isAuthenticated, authLoading, products.length]);
+  }, [isAuthenticated, authLoading]);
 
   const fetchProducts = async () => {
     try {
@@ -32,6 +34,15 @@ const ProductsPage: React.FC = () => {
       message.error('获取产品列表失败');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchCategories = async () => {
+    try {
+      const cats = await productService.getCategories();
+      setCategories(cats);
+    } catch (error) {
+      console.error('Failed to fetch categories:', error);
     }
   };
 
@@ -86,13 +97,12 @@ const ProductsPage: React.FC = () => {
           value={category}
           onChange={setCategory}
           size="large"
-          style={{ width: 150 }}
+          style={{ width: 180 }}
         >
           <Option value="all">全部分类</Option>
-          <Option value="electronics">电子产品</Option>
-          <Option value="books">图书</Option>
-          <Option value="clothing">服装</Option>
-          <Option value="home">家居</Option>
+          {categories.map(cat => (
+            <Option key={cat} value={cat}>{cat}</Option>
+          ))}
         </Select>
       </div>
 

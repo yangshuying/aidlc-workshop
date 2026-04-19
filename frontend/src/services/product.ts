@@ -24,7 +24,7 @@ export class ProductService {
     if (filters.limit) params.append('limit', filters.limit.toString())
 
     const queryString = params.toString()
-    const url = queryString ? `/products?${queryString}` : '/products/'
+    const url = queryString ? `/products?${queryString}` : '/products'
     const response = await apiClient.get<ProductListResponse>(url)
     
     if (response.success && response.data) {
@@ -57,7 +57,7 @@ export class ProductService {
   }
 
   async createProduct(productData: Partial<Product>): Promise<Product> {
-    const response = await apiClient.post<{ product: Product }>('/products/', productData)
+    const response = await apiClient.post<{ product: Product }>('/products', productData)
 
     if (response.success && response.data) {
       return response.data.product

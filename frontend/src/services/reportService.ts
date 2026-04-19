@@ -5,7 +5,18 @@ export const reportService = {
   async getDashboardStats(): Promise<DashboardStats> {
     const response = await apiClient.get('/reports/dashboard');
     if (response.success && response.data) {
-      return response.data.dashboard_stats;
+      const s = response.data.dashboard_stats;
+      // 将 C++ 后端的嵌套结构映射到前端期望的扁平结构
+      return {
+        totalUsers: s?.users?.total || 0,
+        totalProducts: s?.products?.total || 0,
+        totalRedemptions: s?.redemptions?.total || 0,
+        totalPointsSpent: s?.points?.total_spent || 0,
+        users: s?.users,
+        products: s?.products,
+        redemptions: s?.redemptions,
+        points: s?.points,
+      } as any;
     }
     throw new Error(response.message || '获取仪表板数据失败');
   },

@@ -43,7 +43,7 @@ export class UserService {
   }
 
   async getEmployees(): Promise<User[]> {
-    const response = await apiClient.get<{ employees: User[] }>('/users/')
+    const response = await apiClient.get<{ employees: User[] }>('/users')
     
     if (response.success && response.data) {
       return response.data.employees

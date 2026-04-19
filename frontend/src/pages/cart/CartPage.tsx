@@ -30,8 +30,15 @@ const CartPage: React.FC = () => {
       });
       if (response.ok) {
         const data = await response.json();
-        if (data.success && data.data.credit_balance) {
-          setUserBalance(data.data.credit_balance.current_balance || 0);
+        if (data.success && data.data) {
+          // C++ 后端: data.data.user.credit_balance
+          // Python 后端: data.data.credit_balance
+          const balance =
+            data.data.user?.credit_balance ??
+            data.data.credit_balance?.current_balance ??
+            data.data.credit_balance ??
+            0;
+          setUserBalance(typeof balance === 'number' ? balance : 0);
         }
       }
     } catch (error) {
@@ -173,7 +180,7 @@ const CartPage: React.FC = () => {
                 </div>
                 <div className="mt-4">
                   <p className="text-sm text-gray-500 mb-2">
-                    当前积分余额: {user ? '1,250' : '0'} 积分
+                    当前积分余额: {userBalance.toLocaleString()} 积分
                   </p>
                   <Button
                     type="primary"

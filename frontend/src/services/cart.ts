@@ -9,7 +9,7 @@ export interface CartResponse {
 export class CartService {
 
   async getCart(): Promise<CartResponse> {
-    const response = await apiClient.get<CartResponse>('/cart/')
+    const response = await apiClient.get<CartResponse>('/cart')
     
     if (response.success && response.data) {
       return response.data
@@ -58,7 +58,7 @@ export class CartService {
   }
 
   async clearCart(): Promise<void> {
-    const response = await apiClient.delete('/cart/')
+    const response = await apiClient.delete('/cart')
     
     if (!response.success) {
       throw new Error(response.message || '清空购物车失败')
@@ -66,7 +66,7 @@ export class CartService {
   }
 
   async checkout(): Promise<{ redemption_id: string }> {
-    const response = await apiClient.post<{ redemption_id: string }>('/redemptions/')
+    const response = await apiClient.post<{ redemption_id: string }>('/redemptions')
     
     if (response.success && response.data) {
       return response.data
